@@ -5,10 +5,12 @@ description = "AI-assisted data integration platform"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.25.0",
     "celery[redis]>=5.7.0",
     "fastapi>=0.168.4",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
     "redis>=8.2.1",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
@@ -22,6 +24,7 @@ dev = [
     "mypy>=1.13",
     "pytest>=8.3",
     "ruff>=0.8",
+    "testcontainers[postgres]>=4.15.0",
 ]
 
 [build-system]
@@ -54,6 +57,9 @@ packages = ["threadline"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs Docker; runs against real PostgreSQL via testcontainers",
+]
 
 # ---------------------------------------------------------------- import-linter
 # Module boundaries from TAD section 3 ("Dependency rules"), AD-12, AD-31 and

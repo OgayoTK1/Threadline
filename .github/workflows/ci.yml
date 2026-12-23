@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # has Docker, which testcontainers needs for real PostgreSQL
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -31,5 +32,5 @@ jobs:
       - name: Import rules
         run: uv run lint-imports --no-cache
 
-      - name: Tests
+      - name: Tests (unit, architecture and integration against real PostgreSQL)
         run: uv run pytest -q
