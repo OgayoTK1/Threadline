@@ -5,6 +5,7 @@ from __future__ import annotations
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from threadline.core.logging import configure_logging
 from threadline.core.settings import get_settings
 
 
@@ -17,6 +18,7 @@ def sqlalchemy_url(libpq_dsn: str) -> str:
 
 
 def run_migrations_online() -> None:
+    configure_logging(service="migrate", level=get_settings().log_level)
     engine = create_engine(sqlalchemy_url(get_settings().meta_dsn()), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=None)

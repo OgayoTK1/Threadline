@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from threadline.api.app import create_app
+from threadline.api.app import build_app
 from threadline.api.health import default_checks
 from threadline.core.settings import Settings
 
@@ -23,7 +23,7 @@ def _client_for(dsn: str, tmp_path: Path) -> TestClient:
     secret.write_text(dsn + "\n", encoding="utf-8")
     checks = dict(default_checks(Settings(meta_dsn_file=secret)))
     checks["redis"] = _redis_ok  # Redis is out of scope here; only the database is real
-    return TestClient(create_app(ready_checks=checks))
+    return TestClient(build_app(checks))
 
 
 def test_ready_reaches_a_real_metadata_database(postgres_dsn: str, tmp_path: Path) -> None:

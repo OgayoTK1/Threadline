@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from threadline.api import health
-from threadline.api.app import create_app
+from threadline.api.app import build_app
 from threadline.api.health import Check
 
 
@@ -26,7 +26,7 @@ async def _hangs() -> None:
 
 
 def _client(checks: Mapping[str, Check]) -> TestClient:
-    return TestClient(create_app(ready_checks=checks))
+    return TestClient(build_app(checks))
 
 
 def test_health_is_200_without_touching_dependencies() -> None:
