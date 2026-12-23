@@ -1,0 +1,193 @@
+[project]
+name = "threadline"
+version = "0.0.0"
+description = "AI-assisted data integration platform"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/threadline"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["threadline"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+# ---------------------------------------------------------------- import-linter
+# Module boundaries from TAD section 3 ("Dependency rules"), AD-12, AD-31 and
+# Core Data Contracts section 1. Indirect imports count (import-linter default).
+[tool.importlinter]
+root_package = "threadline"
+include_external_packages = false
+
+# Contracts section 1: threadline.contracts imports nothing outside itself.
+[[tool.importlinter.contracts]]
+id = "contracts-independent"
+name = "contracts imports no other threadline module (Contracts section 1)"
+type = "forbidden"
+source_modules = ["threadline.contracts"]
+forbidden_modules = [
+    "threadline.api",
+    "threadline.core",
+    "threadline.db",
+    "threadline.security",
+    "threadline.connectors",
+    "threadline.profiling",
+    "threadline.config",
+    "threadline.transforms",
+    "threadline.engine",
+    "threadline.ai",
+    "threadline.evaluation",
+    "threadline.tasks",
+]
+
+# TAD section 1 principle 2 and section 3: the engine never imports the AI package.
+[[tool.importlinter.contracts]]
+id = "engine-not-ai"
+name = "engine must not import ai (TAD section 3, principle 2)"
+type = "forbidden"
+source_modules = ["threadline.engine"]
+forbidden_modules = ["threadline.ai"]
+
+[[tool.importlinter.contracts]]
+id = "engine-not-api-tasks"
+name = "engine must not import api or tasks (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.engine"]
+forbidden_modules = ["threadline.api", "threadline.tasks"]
+
+# TAD section 3: ai has no path to credentials or raw source data.
+[[tool.importlinter.contracts]]
+id = "ai-not-execution"
+name = "ai must not import engine or connectors (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.ai"]
+forbidden_modules = ["threadline.engine", "threadline.connectors"]
+
+[[tool.importlinter.contracts]]
+id = "ai-not-secrets-db"
+name = "ai must not import security or db (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.ai"]
+forbidden_modules = ["threadline.security", "threadline.db"]
+
+[[tool.importlinter.contracts]]
+id = "ai-not-profiling"
+name = "ai must not import profiling (AD-31)"
+type = "forbidden"
+source_modules = ["threadline.ai"]
+forbidden_modules = ["threadline.profiling"]
+
+[[tool.importlinter.contracts]]
+id = "connectors-not-engine-ai"
+name = "connectors must not import engine or ai (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.connectors"]
+forbidden_modules = ["threadline.engine", "threadline.ai"]
+
+# TAD section 3: api may import any module except engine and ai internals, and
+# enqueues tasks by name (so it never imports the handler modules).
+[[tool.importlinter.contracts]]
+id = "api-not-engine"
+name = "api must not import engine (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.api"]
+forbidden_modules = ["threadline.engine"]
+
+[[tool.importlinter.contracts]]
+id = "api-not-ai"
+name = "api must not import ai (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.api"]
+forbidden_modules = ["threadline.ai"]
+
+[[tool.importlinter.contracts]]
+id = "api-not-task-handlers"
+name = "api enqueues tasks by name, never imports handlers (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.api"]
+forbidden_modules = [
+    "threadline.tasks.run_tasks",
+    "threadline.tasks.profiling_tasks",
+    "threadline.tasks.ai_tasks",
+]
+
+[[tool.importlinter.contracts]]
+id = "run-tasks-not-ai"
+name = "tasks.run_tasks must not import ai or tasks.ai_tasks (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.tasks.run_tasks"]
+forbidden_modules = ["threadline.ai", "threadline.tasks.ai_tasks"]
+
+[[tool.importlinter.contracts]]
+id = "profiling-tasks-not-ai-engine"
+name = "tasks.profiling_tasks must not import ai or engine (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.tasks.profiling_tasks"]
+forbidden_modules = ["threadline.ai", "threadline.engine"]
+
+[[tool.importlinter.contracts]]
+id = "ai-tasks-not-execution"
+name = "tasks.ai_tasks must not import engine or connectors (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.tasks.ai_tasks"]
+forbidden_modules = ["threadline.engine", "threadline.connectors"]
+
+[[tool.importlinter.contracts]]
+id = "ai-tasks-not-security"
+name = "tasks.ai_tasks must not import security (TAD section 3, AD-12)"
+type = "forbidden"
+source_modules = ["threadline.tasks.ai_tasks"]
+forbidden_modules = ["threadline.security"]
+
+[[tool.importlinter.contracts]]
+id = "ai-tasks-not-profiling"
+name = "tasks.ai_tasks must not import profiling (AD-31)"
+type = "forbidden"
+source_modules = ["threadline.tasks.ai_tasks"]
+forbidden_modules = ["threadline.profiling"]
+
+[[tool.importlinter.contracts]]
+id = "ai-tasks-not-other-handlers"
+name = "tasks.ai_tasks must not import the run or profiling handlers (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.tasks.ai_tasks"]
+forbidden_modules = ["threadline.tasks.run_tasks", "threadline.tasks.profiling_tasks"]
+
+[[tool.importlinter.contracts]]
+id = "evaluation-not-engine-db"
+name = "evaluation must not import engine or db (TAD section 3)"
+type = "forbidden"
+source_modules = ["threadline.evaluation"]
+forbidden_modules = ["threadline.engine", "threadline.db"]
