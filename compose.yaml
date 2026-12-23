@@ -1,0 +1,181 @@
+# Threadline MVP stack (TAD section 11, Operations sections 2-3).
+# First run:  uv run python scripts/dev_secrets.py && docker compose up -d --build
+#
+# Secret distribution is the security boundary (AD-12): only api and worker-runs
+# mount the master key; worker-ai and beat never do, and worker-ai has no /data.
+
+name: threadline
+
+x-python: &python
+  build: .
+  image: threadline:local
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: 50m
+      max-file: "5"
+
+x-python-env: &python-env
+  TL_ENV: local
+  TL_REDIS_URL: redis://redis:6379/0
+  TL_LOG_LEVEL: INFO
+
+x-needs-stack: &needs-stack
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  migrate:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+      - meta_dsn_migrator
+      - meta_dsn_api
+      - meta_dsn_runner
+      - meta_dsn_ai
+      - meta_dsn_jobs
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d threadline_meta"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]  # broker only, no persistence
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *python
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *python-env
+      TL_META_DSN_FILE: /run/secrets/meta_dsn_migrator
+    secrets: [meta_dsn_migrator]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *python
+    command:
+      - uvicorn
+      - --factory
+      - threadline.api.app:create_app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=2
+    environment:
+      <<: *python-env
+      TL_META_DSN_FILE: /run/secrets/meta_dsn_api
+      TL_KEK_FILE: /run/secrets/threadline_kek
+      TL_JWT_SIGNING_KEY_FILE: /run/secrets/threadline_jwt
+      TL_DATA_DIR: /data
+    secrets: [meta_dsn_api, threadline_kek, threadline_jwt]
+    volumes: [data:/data]
+    ports: ["8000:8000"]
+    depends_on: *needs-stack
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  worker-runs:
+    <<: *python
+    command:
+      - celery
+      - --app=threadline.tasks.celery_app
+      - worker
+      - --queues=runs,profiling
+      - --include=threadline.tasks.run_tasks,threadline.tasks.profiling_tasks
+      - --hostname=runs@%h
+      - --concurrency=1
+      - --loglevel=INFO
+    environment:
+      <<: *python-env
+      TL_META_DSN_FILE: /run/secrets/meta_dsn_runner
+      TL_KEK_FILE: /run/secrets/threadline_kek
+      TL_DATA_DIR: /data
+    secrets: [meta_dsn_runner, threadline_kek]
+    volumes: [data:/data]
+    depends_on: *needs-stack
+    healthcheck:
+      test: ["CMD-SHELL", "celery --app=threadline.tasks.celery_app inspect ping --destination=runs@$$HOSTNAME --timeout=10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
+  worker-ai:
+    <<: *python
+    command:
+      - celery
+      - --app=threadline.tasks.celery_app
+      - worker
+      - --queues=ai
+      - --include=threadline.tasks.ai_tasks
+      - --hostname=ai@%h
+      - --concurrency=1
+      - --loglevel=INFO
+    environment:
+      <<: *python-env
+      TL_META_DSN_FILE: /run/secrets/meta_dsn_ai
+    secrets: [meta_dsn_ai]
+    depends_on: *needs-stack
+    healthcheck:
+      test: ["CMD-SHELL", "celery --app=threadline.tasks.celery_app inspect ping --destination=ai@$$HOSTNAME --timeout=10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
+  beat:
+    <<: *python
+    command:
+      - celery
+      - --app=threadline.tasks.celery_app
+      - beat
+      - --schedule=/tmp/celerybeat-schedule
+      - --loglevel=INFO
+    environment:
+      <<: *python-env
+      TL_META_DSN_FILE: /run/secrets/meta_dsn_jobs
+    secrets: [meta_dsn_jobs]
+    depends_on: *needs-stack
+
+secrets:
+  postgres_password: {file: ./secrets/postgres_password}
+  threadline_kek: {file: ./secrets/threadline_kek}
+  threadline_jwt: {file: ./secrets/threadline_jwt}
+  meta_dsn_migrator: {file: ./secrets/meta_dsn_migrator}
+  meta_dsn_api: {file: ./secrets/meta_dsn_api}
+  meta_dsn_runner: {file: ./secrets/meta_dsn_runner}
+  meta_dsn_ai: {file: ./secrets/meta_dsn_ai}
+  meta_dsn_jobs: {file: ./secrets/meta_dsn_jobs}
+
+volumes:
+  pgdata:
+  data:

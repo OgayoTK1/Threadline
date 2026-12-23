@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+secrets
+tests
+scripts
+deploy
+docs
+**/__pycache__
+**/*.pyc
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.import_linter_cache
