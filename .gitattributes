@@ -1,0 +1,4 @@
+# Unix line endings for everything that runs inside Linux containers.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
