@@ -7,9 +7,13 @@ worker never loads engine, connectors or security code.
 
 from __future__ import annotations
 
-from celery import Celery
+from typing import Any
 
-from threadline.core.settings import get_settings
+from celery import Celery
+from celery.signals import beat_init, celeryd_after_setup, setup_logging
+
+from threadline.core.logging import configure_logging
+from threadline.core.settings import get_settings, require_secret_files
 
 QUEUE_RUNS = "runs"
 QUEUE_PROFILING = "profiling"
@@ -39,3 +43,28 @@ app.conf.update(
     enable_utc=True,
     worker_hijack_root_logger=False,
 )
+
+# ---------------------------------------------------------------- process start-up
+# Worker hostnames are set in compose.yaml ("runs@%h", "ai@%h"), so each process can log
+# under its compose service name (Operations section 3: every line has "service").
+
+
+@setup_logging.connect
+def _replace_celery_logging(**_: Any) -> None:
+    # Connecting this signal stops Celery installing its own handlers; JSON from the start.
+    configure_logging(service="celery", level=get_settings().log_level)
+
+
+@celeryd_after_setup.connect
+def _worker_start(sender: str, **_: Any) -> None:
+    role = sender.split("@", 1)[0]
+    settings = get_settings()
+    if role == "runs":
+        # Operations section 2: worker-runs holds the master key; worker-ai must not.
+        require_secret_files(settings, "kek_file")
+    configure_logging(service=f"worker-{role}", level=settings.log_level)
+
+
+@beat_init.connect
+def _beat_start(**_: Any) -> None:
+    configure_logging(service="beat", level=get_settings().log_level)
