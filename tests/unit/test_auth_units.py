@@ -22,7 +22,7 @@ from threadline.security.sessions import (
     new_refresh_token,
 )
 
-STRONG = SecretStr("correct horse battery staple " + secrets.token_hex(4))
+STRONG = SecretStr(secrets.token_urlsafe(18))  # random, 24 characters, not a common password
 
 
 # ---------------------------------------------------------------- passwords
@@ -40,7 +40,7 @@ def test_a_long_uncommon_password_passes() -> None:
 
 def test_short_passwords_are_rejected() -> None:
     with pytest.raises(passwords.PasswordPolicyError, match="at least 12 characters"):
-        passwords.check_password_policy(SecretStr("Sh0rt!pass"))
+        passwords.check_password_policy(SecretStr(secrets.token_hex(5)))
 
 
 def test_overlong_passwords_are_rejected() -> None:
@@ -55,9 +55,10 @@ def test_common_passwords_are_rejected_whatever_the_case() -> None:
 
 
 def test_policy_errors_never_repeat_the_password() -> None:
+    short = secrets.token_hex(3)
     with pytest.raises(passwords.PasswordPolicyError) as info:
-        passwords.check_password_policy(SecretStr("tiny-pw"))
-    assert "tiny-pw" not in str(info.value)
+        passwords.check_password_policy(SecretStr(short))
+    assert short not in str(info.value)
 
 
 def test_hash_is_argon2id_and_verifies() -> None:

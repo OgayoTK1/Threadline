@@ -6,7 +6,7 @@ The API connects as the real threadline_api role, so the P1-02 grants are exerci
 from __future__ import annotations
 
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,6 +21,7 @@ from tests.integration.conftest import MIGRATOR
 from threadline.api.app import PUBLIC_ROUTES, build_app
 from threadline.api.deps import AppContext
 from threadline.db.urls import sqlalchemy_url
+from threadline.security import passwords
 from threadline.security.keys import KeyringFileProvider, format_keyring, generate_kek
 from threadline.security.sessions import TokenSigner
 
@@ -30,7 +31,7 @@ ORIGIN = "https://testserver"
 
 
 def _password() -> str:
-    return f"correct horse battery {secrets.token_hex(6)}"
+    return secrets.token_urlsafe(18)  # random, 24 characters, never on the common list
 
 
 def _email() -> str:
@@ -160,11 +161,23 @@ def test_signup_with_a_taken_email(api: TestClient) -> None:
     assert response.json()["code"] == "email_taken"
 
 
+def _too_short() -> str:
+    return secrets.token_hex(3)  # 6 characters
+
+
+def _too_common() -> str:
+    return next(p for p in sorted(passwords.common_passwords()) if len(p) >= 12)
+
+
 @pytest.mark.parametrize(
-    ("password", "message"),
-    [("Short1!", "at least 12 characters"), ("password1234", "too common")],
+    ("make_password", "message"),
+    [(_too_short, "at least 12 characters"), (_too_common, "too common")],
+    ids=["too-short", "too-common"],
 )
-def test_signup_enforces_the_password_policy(api: TestClient, password: str, message: str) -> None:
+def test_signup_enforces_the_password_policy(
+    api: TestClient, make_password: Callable[[], str], message: str
+) -> None:
+    password = make_password()
     response = api.post(
         "/api/v1/auth/signup",
         json={"email": _email(), "password": password, "workspace_name": "Acme"},

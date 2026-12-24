@@ -8,6 +8,7 @@ bound stops oversized inputs from burning CPU in the hasher.
 from __future__ import annotations
 
 import gzip
+import secrets
 from functools import lru_cache
 from importlib.resources import files
 
@@ -61,5 +62,5 @@ def needs_rehash(password_hash: str) -> bool:
 @lru_cache(maxsize=1)
 def dummy_hash() -> str:
     """A hash to verify against when the email is unknown, so a login takes the same
-    time whether or not the account exists."""
-    return _hasher.hash("threadline-dummy-password-never-valid")
+    time whether or not the account exists. Its password is random and never kept."""
+    return _hasher.hash(secrets.token_urlsafe(32))
