@@ -95,3 +95,5 @@ class ErrorCode(StrEnum):
     SCHEDULE_MISSED = "schedule_missed"
     CANCELLED_BY_USER = "cancelled_by_user"
     UPLOAD_TOO_LARGE = "upload_too_large"
+    # Added in P1-04: sign-up's "409 email taken" (Contracts section 12) had no code.
+    EMAIL_TAKEN = "email_taken"

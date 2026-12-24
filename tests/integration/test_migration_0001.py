@@ -162,7 +162,7 @@ def test_upgrade_creates_every_metadata_table(meta: dict[str, str]) -> None:
                 "SELECT table_name FROM information_schema.views WHERE table_schema = 'meta'"
             )
         }
-    assert tables == EXPECTED_TABLES
+    assert tables == EXPECTED_TABLES | {"login_failures"}  # head includes revision 0002
     assert views == {"ai_draft_inputs"}
 
 

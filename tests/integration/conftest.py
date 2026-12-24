@@ -91,10 +91,9 @@ def run_alembic(postgres_dsn: str, database: str, target: str, *, downgrade: boo
     from alembic.config import Config
     from sqlalchemy import create_engine, pool
 
-    # env.py runs migrations when imported, so its sqlalchemy_url() cannot be reused here.
-    url = role_dsn(postgres_dsn, MIGRATOR, database).replace(
-        "postgresql://", "postgresql+psycopg://", 1
-    )
+    from threadline.db.urls import sqlalchemy_url
+
+    url = sqlalchemy_url(role_dsn(postgres_dsn, MIGRATOR, database))
     config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     engine = create_engine(url, poolclass=pool.NullPool)
     with engine.begin() as connection:
