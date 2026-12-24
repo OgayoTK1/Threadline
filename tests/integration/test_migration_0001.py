@@ -33,14 +33,6 @@ EXPECTED_TABLES = {
 # fixtures
 
 
-@pytest.fixture
-def meta(postgres_dsn: str, empty_meta_database: str) -> dict[str, str]:
-    """A database migrated to head; returns a DSN per role."""
-    run_alembic(postgres_dsn, empty_meta_database, "head")
-    roles = (MIGRATOR, "threadline_api", "threadline_runner", "threadline_ai", "threadline_jobs")
-    return {role: role_dsn(postgres_dsn, role, empty_meta_database) for role in roles}
-
-
 def _connect(dsn: str) -> psycopg.Connection[tuple[Any, ...]]:
     return psycopg.connect(dsn, autocommit=True)
 

@@ -100,3 +100,11 @@ def run_alembic(postgres_dsn: str, database: str, target: str, *, downgrade: boo
         config.attributes["connection"] = connection
         (command.downgrade if downgrade else command.upgrade)(config, target)
     engine.dispose()
+
+
+@pytest.fixture
+def meta(postgres_dsn: str, empty_meta_database: str) -> dict[str, str]:
+    """A metadata database migrated to head; returns a DSN per role."""
+    run_alembic(postgres_dsn, empty_meta_database, "head")
+    roles = (MIGRATOR, *META_ROLES)
+    return {role: role_dsn(postgres_dsn, role, empty_meta_database) for role in roles}

@@ -32,8 +32,8 @@ def _password() -> str:
 
 def _values() -> dict[str, str]:
     values = {
-        # Fernet-compatible master key (TAD section 10); P1-03 defines its use.
-        "threadline_kek": base64.urlsafe_b64encode(os.urandom(32)).decode("ascii"),
+        # Master-key keyring (TAD section 10): one "version:key" line, version 1 current.
+        "threadline_kek": "1:" + base64.urlsafe_b64encode(os.urandom(32)).decode("ascii"),
         "threadline_jwt": secrets.token_urlsafe(48),  # HS256 key, 32+ random bytes
         "postgres_password": _password(),
     }
@@ -42,8 +42,17 @@ def _values() -> dict[str, str]:
     return values
 
 
+def _upgrade_kek_to_keyring(path: Path) -> None:
+    """P0-02 wrote a bare key; P1-03 reads a keyring. Keep the key, add version 1."""
+    if path.exists() and ":" not in path.read_text(encoding="utf-8"):
+        key = path.read_text(encoding="utf-8").strip()
+        path.write_text(f"1:{key}\n", encoding="utf-8")
+        print("updated secrets/threadline_kek to the keyring format (same key, version 1)")
+
+
 def main() -> None:
     SECRETS_DIR.mkdir(exist_ok=True)
+    _upgrade_kek_to_keyring(SECRETS_DIR / "threadline_kek")
     for name, value in _values().items():
         path = SECRETS_DIR / name
         if path.exists():
