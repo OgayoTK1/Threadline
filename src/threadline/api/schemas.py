@@ -105,6 +105,18 @@ class SignupResponse(Contract):
     token: AccessToken
 
 
+# ---------------------------------------------------------------- uploads
+
+
+class UploadView(Contract):
+    """201 response of POST /uploads (Contracts section 12)."""
+
+    upload_id: Id
+    filename: str
+    size_bytes: int
+    sha256: str
+
+
 # ---------------------------------------------------------------- workspace
 
 

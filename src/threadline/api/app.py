@@ -18,7 +18,8 @@ from threadline.api.deps import AppContext
 from threadline.api.errors import install_error_handlers
 from threadline.api.health import Check, default_checks
 from threadline.api.health import router as health_router
-from threadline.api.routes import auth, workspace
+from threadline.api.routes import auth, uploads, workspace
+from threadline.core.files import LocalFileStore
 from threadline.core.logging import configure_logging
 from threadline.core.settings import get_settings, require_secret_files
 from threadline.db.urls import sqlalchemy_url
@@ -52,6 +53,7 @@ def build_app(ready_checks: Mapping[str, Check], ctx: AppContext | None = None) 
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(workspace.router, prefix=API_PREFIX)
+    app.include_router(uploads.router, prefix=API_PREFIX)
     return app
 
 
@@ -65,5 +67,7 @@ def create_app() -> FastAPI:
         signer=TokenSigner.from_file(settings.jwt_signing_key_file),
         key_provider=key_provider_for(settings),
         allowed_origins=settings.cors_origins,
+        file_store=LocalFileStore(settings.data_dir),
+        upload_max_bytes=settings.upload_max_mb * 1024 * 1024,
     )
     return build_app(default_checks(settings), ctx)

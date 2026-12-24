@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from threadline.api.errors import ApiError
 from threadline.contracts import ErrorCode
+from threadline.core.files import FileStore
 from threadline.db import auth as repo
 from threadline.security.keys import KeyProvider
 from threadline.security.sessions import AuthError, TokenSigner
@@ -29,6 +30,8 @@ class AppContext:
     signer: TokenSigner
     key_provider: KeyProvider
     allowed_origins: tuple[str, ...] = ()  # empty: same origin only (TL_CORS_ORIGINS)
+    file_store: FileStore | None = None  # uploads; the API mounts /data (Execution s9)
+    upload_max_bytes: int = 500 * 1024 * 1024  # TL_UPLOAD_MAX_MB
 
 
 @dataclass(frozen=True)
