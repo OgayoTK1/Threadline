@@ -9,10 +9,12 @@ dependencies = [
     "celery[redis]>=5.7.0",
     "fastapi>=0.168.4",
     "psycopg[binary]>=3.3.10",
+    "pyarrow>=27.0.0",
     "pydantic-settings>=2.16.4",
     "python-dotenv>=1.2.4",
     "redis>=8.2.1",
     "sqlalchemy>=2.1.10",
+    "tzdata>=2026.6",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -22,6 +24,7 @@ dev = [
     "httpx2>=2.18.1",
     "import-linter>=2.1",
     "mypy>=1.13",
+    "pyarrow-stubs>=26.0.1.20261223",
     "pytest>=8.3",
     "ruff>=0.8",
     "testcontainers[postgres]>=4.15.0",
@@ -53,6 +56,12 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 packages = ["threadline"]
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]

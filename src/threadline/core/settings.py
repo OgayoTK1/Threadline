@@ -109,7 +109,7 @@ def load_settings() -> Settings:
     The metadata DSN file is checked here because every process needs it.
     """
     try:
-        settings = Settings()  # type: ignore[call-arg]  # required values come from TL_* vars
+        settings = Settings()  # required values come from TL_* variables
     except ValidationError as exc:
         problems = []
         for error in exc.errors(include_input=False, include_url=False):
