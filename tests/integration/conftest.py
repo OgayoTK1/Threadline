@@ -6,6 +6,7 @@ fail, so CI can never pass without having run them.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Iterator
 
 import pytest
@@ -31,7 +32,7 @@ def postgres_dsn(postgres: PostgresContainer) -> str:
 
 META_ROLES = ("threadline_api", "threadline_runner", "threadline_ai", "threadline_jobs")
 MIGRATOR = "threadline_migrator"
-ROLE_PASSWORD = "test-only-password"  # throwaway container; never a real credential
+ROLE_PASSWORD = secrets.token_urlsafe(24)  # random per test session; never written in code
 
 
 def role_dsn(postgres_dsn: str, role: str, database: str) -> str:
@@ -90,13 +91,20 @@ def run_alembic(postgres_dsn: str, database: str, target: str, *, downgrade: boo
     from alembic.config import Config
     from sqlalchemy import create_engine, pool
 
-    # env.py runs migrations when imported, so its sqlalchemy_url() cannot be reused here.
-    url = role_dsn(postgres_dsn, MIGRATOR, database).replace(
-        "postgresql://", "postgresql+psycopg://", 1
-    )
+    from threadline.db.urls import sqlalchemy_url
+
+    url = sqlalchemy_url(role_dsn(postgres_dsn, MIGRATOR, database))
     config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     engine = create_engine(url, poolclass=pool.NullPool)
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         (command.downgrade if downgrade else command.upgrade)(config, target)
     engine.dispose()
+
+
+@pytest.fixture
+def meta(postgres_dsn: str, empty_meta_database: str) -> dict[str, str]:
+    """A metadata database migrated to head; returns a DSN per role."""
+    run_alembic(postgres_dsn, empty_meta_database, "head")
+    roles = (MIGRATOR, *META_ROLES)
+    return {role: role_dsn(postgres_dsn, role, empty_meta_database) for role in roles}

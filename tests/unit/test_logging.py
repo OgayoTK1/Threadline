@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import secrets
 from collections.abc import Iterator
 from typing import Any
 
@@ -28,36 +29,39 @@ def out() -> Iterator[io.StringIO]:
     logging.getLogger().handlers.clear()
 
 
+SENTINEL = secrets.token_hex(8)  # random per run; stands in for any secret value
+
+
 def _lines(stream: io.StringIO) -> list[dict[str, Any]]:
     return [json.loads(line) for line in stream.getvalue().splitlines()]
 
 
 def test_password_field_is_dropped(out: io.StringIO) -> None:
-    get_logger("t").info("login_failed", email_domain="example.com", password="hunter2")
+    get_logger("t").info("login_failed", email_domain="example.com", password=SENTINEL)
     (line,) = _lines(out)
     assert "password" not in line
-    assert "hunter2" not in out.getvalue()
+    assert SENTINEL not in out.getvalue()
     assert line["email_domain"] == "example.com"
 
 
 @pytest.mark.parametrize("name", sorted(REDACTED_FIELDS))
 def test_every_redacted_name_is_dropped(out: io.StringIO, name: str) -> None:
-    get_logger("t").info("evt", **{name: "LEAK-1234", name.upper(): "LEAK-5678"})
-    assert "LEAK" not in out.getvalue()
+    get_logger("t").info("evt", **{name: SENTINEL, name.upper(): SENTINEL})
+    assert SENTINEL not in out.getvalue()
 
 
 def test_names_ending_in_a_redacted_word_are_dropped(out: io.StringIO) -> None:
-    get_logger("t").info("evt", db_password="LEAK-1", access_token="LEAK-2", ok=1)
-    assert "LEAK" not in out.getvalue()
+    get_logger("t").info("evt", db_password=SENTINEL, access_token=SENTINEL, ok=1)
+    assert SENTINEL not in out.getvalue()
     assert _lines(out)[0]["ok"] == 1
 
 
 def test_nested_secrets_are_dropped(out: io.StringIO) -> None:
     get_logger("t").info(
-        "evt", connection={"host": "db", "secret": "LEAK", "items": [{"token": "LEAK"}]}
+        "evt", connection={"host": "db", "secret": SENTINEL, "items": [{"token": SENTINEL}]}
     )
     line = _lines(out)[0]
-    assert "LEAK" not in out.getvalue()
+    assert SENTINEL not in out.getvalue()
     assert line["connection"] == {"host": "db", "items": [{}]}
 
 

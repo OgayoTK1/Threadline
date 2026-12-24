@@ -12,14 +12,7 @@ from sqlalchemy import Connection, create_engine, pool
 
 from threadline.core.logging import configure_logging
 from threadline.core.settings import get_settings
-
-
-def sqlalchemy_url(libpq_dsn: str) -> str:
-    """Select the psycopg 3 driver for a ``postgresql://`` libpq URI."""
-    scheme, sep, rest = libpq_dsn.partition("://")
-    if not sep or scheme not in {"postgresql", "postgres"}:
-        raise ValueError("metadata DSN must be a postgresql:// URI")
-    return f"postgresql+psycopg://{rest}"
+from threadline.db.urls import sqlalchemy_url
 
 
 def _migrate(connection: Connection) -> None:

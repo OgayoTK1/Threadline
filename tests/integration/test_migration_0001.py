@@ -33,14 +33,6 @@ EXPECTED_TABLES = {
 # fixtures
 
 
-@pytest.fixture
-def meta(postgres_dsn: str, empty_meta_database: str) -> dict[str, str]:
-    """A database migrated to head; returns a DSN per role."""
-    run_alembic(postgres_dsn, empty_meta_database, "head")
-    roles = (MIGRATOR, "threadline_api", "threadline_runner", "threadline_ai", "threadline_jobs")
-    return {role: role_dsn(postgres_dsn, role, empty_meta_database) for role in roles}
-
-
 def _connect(dsn: str) -> psycopg.Connection[tuple[Any, ...]]:
     return psycopg.connect(dsn, autocommit=True)
 
@@ -170,7 +162,7 @@ def test_upgrade_creates_every_metadata_table(meta: dict[str, str]) -> None:
                 "SELECT table_name FROM information_schema.views WHERE table_schema = 'meta'"
             )
         }
-    assert tables == EXPECTED_TABLES
+    assert tables == EXPECTED_TABLES | {"login_failures"}  # head includes revision 0002
     assert views == {"ai_draft_inputs"}
 
 
