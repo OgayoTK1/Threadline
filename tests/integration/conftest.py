@@ -6,6 +6,7 @@ fail, so CI can never pass without having run them.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Iterator
 
 import pytest
@@ -31,7 +32,7 @@ def postgres_dsn(postgres: PostgresContainer) -> str:
 
 META_ROLES = ("threadline_api", "threadline_runner", "threadline_ai", "threadline_jobs")
 MIGRATOR = "threadline_migrator"
-ROLE_PASSWORD = "test-only-password"  # throwaway container; never a real credential
+ROLE_PASSWORD = secrets.token_urlsafe(24)  # random per test session; never written in code
 
 
 def role_dsn(postgres_dsn: str, role: str, database: str) -> str:

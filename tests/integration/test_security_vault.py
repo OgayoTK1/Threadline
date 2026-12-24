@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,8 +21,9 @@ pytestmark = pytest.mark.integration
 
 KEK_1 = generate_kek()
 KEK_2 = generate_kek()
-SHOPIFY_TOKEN = "shpat_" + "a1b2c3d4" * 4
-PG_PASSWORD = "pg-Pa55word-for-tests"
+# Fake credentials are generated per run, so no secret-looking literal is in the code.
+SHOPIFY_TOKEN = secrets.token_hex(16)
+PG_PASSWORD = secrets.token_urlsafe(16)
 
 
 @pytest.fixture

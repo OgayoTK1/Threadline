@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from pathlib import Path
 
 import pytest
@@ -127,9 +128,10 @@ def test_named_providers_and_selection_by_environment(tmp_path: Path) -> None:
 
 def test_seal_and_open_round_trip() -> None:
     dek = envelope.new_data_key()
-    secret = SecretStr("shpat_0123456789abcdef")
+    token = secrets.token_hex(16)
+    secret = SecretStr(token)
     ciphertext = envelope.seal_secret(dek, secret)
-    assert b"shpat_0123456789abcdef" not in ciphertext
+    assert token.encode() not in ciphertext
     assert envelope.open_secret(dek, ciphertext).get_secret_value() == secret.get_secret_value()
 
 
@@ -150,6 +152,7 @@ def test_reseal_moves_ciphertext_to_the_new_key() -> None:
 
 def test_secrets_stay_masked_when_printed() -> None:
     dek = envelope.new_data_key()
-    opened = envelope.open_secret(dek, envelope.seal_secret(dek, SecretStr("hunter2")))
-    assert "hunter2" not in repr(opened)
-    assert "hunter2" not in str(opened)
+    value = secrets.token_hex(8)
+    opened = envelope.open_secret(dek, envelope.seal_secret(dek, SecretStr(value)))
+    assert value not in repr(opened)
+    assert value not in str(opened)

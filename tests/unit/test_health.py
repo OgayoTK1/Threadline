@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
 from collections.abc import Mapping
 
 import pytest
@@ -17,8 +18,11 @@ async def _ok() -> None:
     return None
 
 
+LEAKED = secrets.token_hex(8)  # random per run; never written in code
+
+
 async def _fails() -> None:
-    raise ConnectionError("password=hunter2 host=db.internal")  # must never be echoed
+    raise ConnectionError(f"password={LEAKED} host=db.internal")  # must never be echoed
 
 
 async def _hangs() -> None:
@@ -48,7 +52,7 @@ def test_ready_is_503_and_names_the_failed_check_without_details() -> None:
         "status": "not_ready",
         "checks": {"metadata_db": False, "redis": True},
     }
-    assert "hunter2" not in response.text
+    assert LEAKED not in response.text
     assert "db.internal" not in response.text
 
 
